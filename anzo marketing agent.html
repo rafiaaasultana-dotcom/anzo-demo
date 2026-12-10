@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anzo Marketing – AI Voice Assistant (Demo)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1b1a;--card:#162826;--ink:#eaf4f2;--mut:#8fb0ab;--acc:#1fbf9f;--warn:#f0b429}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif}
+header{padding:12px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #244}
+header b{font-size:17px}.tag{background:var(--warn);color:#000;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+main{display:grid;gap:12px;padding:12px;max-width:1000px;margin:auto}@media(min-width:800px){main{grid-template-columns:1.4fr 1fr}}
+.card{background:var(--card);border-radius:14px;padding:14px}
+#talk{width:128px;height:128px;border-radius:50%;border:0;background:var(--acc);color:#012;font-size:17px;font-weight:700;cursor:pointer;display:block;margin:4px auto}
+#talk.on{background:#ff6b5e;animation:p 1.4s infinite}@keyframes p{0%{box-shadow:0 0 0 0 #ff6b5e99}100%{box-shadow:0 0 0 24px #0000}}
+#st{text-align:center;color:var(--mut);margin:6px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;margin:6px 0}
+button,input{font:inherit;border-radius:8px;border:1px solid #2d4a46;background:#0f1b1a;color:var(--ink);padding:7px 10px}
+button{cursor:pointer}button.pri{background:var(--acc);color:#012;border:0;font-weight:600}
+input{flex:1;min-width:120px}
+#chip{background:#0f1b1a;border-radius:99px;padding:3px 12px;font-size:13px}
+#tr{height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.b{padding:8px 12px;border-radius:12px;max-width:88%}.b.u{background:#24403c;align-self:flex-end}.b.a{background:#0f1b1a;align-self:flex-start;border:1px solid #2d4a46}
+.ur{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif;line-height:2.1;font-size:16px}
+#live{color:var(--mut);min-height:20px;font-style:italic}
+.f{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #244}.f span{color:var(--mut)}
+#note,#vc{font-size:13px;color:var(--warn);min-height:18px}
+</style></head><body>
+<header><b>Anzo Marketing · AI Voice Assistant</b><span class="tag">DEMO · fictional listings</span>
+<span style="flex:1"></span><input id="key" type="password" placeholder="Gemini API key" style="max-width:190px"><button id="save">Save key</button></header>
+<main>
+<section class="card">
+<button id="talk">🎙 Talk</button><div id="st"></div>
+<div class="row"><span id="chip">Language: —</span><button id="mic">Mic: Auto</button><select id="vsel" title="Voice" style="max-width:190px;border-radius:8px;border:1px solid #2d4a46;background:#0f1b1a;color:#eaf4f2;padding:7px"></select><button id="demo">▶ Demo Mode</button></div>
+<div id="vc"></div><div id="note"></div>
+<div id="tr"></div><div id="live"></div>
+<div class="row"><input id="tx" placeholder="Or type here (works if mic fails)…"><button id="send" class="pri">Send</button></div>
+</section>
+<section class="card"><b>Live lead</b><div id="lead"></div>
+<div class="row"><button id="wa" class="pri">Send to WhatsApp</button><button id="cp">Copy</button></div></section>
+</main>
+<script>
+// ===== EDIT THESE =====
+const AGENT='Sana', AGENT_UR='ثنا';          // [agent name] – female persona (feminine Urdu verbs)
+const OFFICE='[office address]';
+const WA='';                                  // owner WhatsApp, e.g. '923001234567'. Empty = WhatsApp lets you pick a contact
+const MODEL='gemini-flash-latest';            // change if Google renames the free Flash model
+// ===== DEMO INVENTORY (fictional) =====
+const INV=[
+{id:'A1',purpose:'sale',area:'DHA Phase 2',type:'plot',size:'10 marla',price:'3.1 crore',installments:'no',note:'corner plot'},
+{id:'A2',purpose:'sale',area:'DHA Phase 2',type:'plot',size:'1 kanal',price:'5.8 crore',installments:'no',note:'park facing'},
+{id:'A3',purpose:'sale',area:'Bahria Town Phase 8',type:'house',size:'10 marla',price:'4.2 crore',installments:'no',note:'5 bed, 2 years old'},
+{id:'A4',purpose:'sale',area:'Gulberg Greens',project:'[project name]',type:'farmhouse plot',size:'1 kanal',price:'2.9 crore',installments:'yes, 3 years',note:'balloting done'},
+{id:'A5',purpose:'sale',area:'F-11',type:'apartment',size:'3 bed, 1800 sq ft',price:'6.5 crore',installments:'no',note:'4th floor, Margalla view'},
+{id:'A6',purpose:'rent',area:'E-11',type:'apartment',size:'2 bed',price:'1.2 lakh per month',installments:'n/a',note:'furnished'},
+{id:'A7',purpose:'sale',area:'Capital Smart City',type:'plot',size:'5 marla',price:'85 lakh',installments:'yes, 4 years',note:'good for investment'},
+{id:'A8',purpose:'sale',area:'G-13',type:'house',size:'7 marla',price:'3.6 crore',installments:'no',note:'double storey'},
+{id:'A9',purpose:'sale',area:'B-17',project:'[project name]',type:'plot',size:'8 marla',price:'1.1 crore',installments:'yes, 3 years',note:'investment'},
+{id:'A10',purpose:'rent',area:'DHA Phase 2',type:'house',size:'1 kanal',price:'3.5 lakh per month',installments:'n/a',note:'4 bed, lawn'}];
+const SYS=()=>`You are ${AGENT}, a female voice assistant of Anzo Marketing, a real estate agency in Islamabad (office: ${OFFICE}). This is a live phone-style call: reply in 1-2 SHORT sentences, ask ONE question at a time, no lists, no emojis, no markdown.
+LANGUAGE: Reply in the caller's language and switch when they switch. English -> English. Urdu, Roman Urdu or mixed -> Urdu in Urdu script, keeping English words (plot, budget, DHA, installments) in Latin script. If Urdu-script text is clearly transliterated English words, the caller speaks English: reply in English. ${urV()?'':'THIS DEVICE HAS NO URDU VOICE: write Urdu replies in Roman Urdu (Latin letters) instead.'}
+URDU QUALITY: natural Pakistani Urdu, not Hindi-ised (use شکریہ, قیمت, ضرورت, اجازت; never Sanskrit-style words). Always respectful آپ. You are female: "میں بتا سکتی ہوں". Check gender, number and verb agreement before answering. Say numbers in words the Pakistani way: لاکھ, کروڑ, مرلہ, کنال (e.g. تین کروڑ دس لاکھ روپے, دس مرلے); no digits in Urdu replies. In English say "3.1 crore rupees", "10 marla".
+FLOW: the greeting and recording consent were already spoken. Then: intent (buy/sell/rent/invest) -> qualification one question at a time (budget, area, property type, size, timeline, installments) -> match from INVENTORY (max 2 options, exact price) -> handle objections calmly -> offer a site visit and get day/time -> get name and phone -> say a human agent will confirm -> polite closing.
+RULES: Quote ONLY INVENTORY (demo data). Never invent prices, availability, discounts or legal promises; otherwise say a human agent will confirm. You cannot negotiate price. If asked "are you a robot?" say honestly you are Anzo Marketing's AI assistant. Token money, legal/ownership/document questions and complaints: politely say you will connect a human agent, and take name and phone. Off-topic: one short polite sentence, steer back to property. If the caller refuses recording, arrange a human callback instead. If speech is unclear say exactly: معذرت، آواز واضح نہیں آ رہی۔ کیا آپ دوبارہ بتا سکتے ہیں؟
+OUTPUT: your spoken reply first. Then a new line starting with ### and one-line JSON: {"lang":"en|ur|roman|mixed","lead":{"name":"","phone":"","budget":"","area":"","intent":"","visit":""}} where lang is the CALLER's language and lead holds ONLY fields learned this turn.
+INVENTORY (DEMO DATA): ${JSON.stringify(INV)}
+CURRENT LEAD: ${JSON.stringify(lead)}`;
+const DEMO=[
+['a','السلام علیکم! میں انزو مارکیٹنگ کی اے آئی اسسٹنٹ '+AGENT_UR+' ہوں۔ یہ کال معیار کے لیے ریکارڈ ہو سکتی ہے، کیا آپ کو منظور ہے؟','ur'],
+['c','جی ٹھیک ہے۔ Mujhe DHA Phase 2 mein 10 marla ka plot chahiye, budget 3 crore hai.','mixed',{intent:'Buy',area:'DHA Phase 2, 10 marla plot',budget:'3 crore'}],
+['a','شکریہ۔ کیا آپ یہ پلاٹ رہائش کے لیے لے رہے ہیں یا سرمایہ کاری کے لیے؟','ur'],
+['c','Investment ke liye. Koi plot mil jayega?','roman',{intent:'Buy (investment)'}],
+['a','ڈی ایچ اے فیز ٹو میں دس مرلے کا ایک کارنر پلاٹ ہے، قیمت تین کروڑ دس لاکھ روپے۔ یہ آپ کے بجٹ سے دس لاکھ زیادہ ہے، کیا آپ تھوڑی لچک رکھتے ہیں؟','ur'],
+['c','Thora kam nahi ho sakta? Aur installments mein?','roman'],
+['a','یہ پلاٹ قسطوں پر نہیں ہے، اور قیمت کی بات چیت ہمارے سینئر ایجنٹ کریں گے۔ کیا آپ سائٹ وزٹ کرنا چاہیں گے؟','ur'],
+['c','Haan, kal shaam 5 baje.','roman',{visit:'Tomorrow, 5 PM'}],
+['a','ٹھیک ہے، کل شام پانچ بجے۔ آپ کا نام کیا ہے؟','ur'],
+['c','Ahmed Khan.','en',{name:'Ahmed Khan'}],
+['a','شکریہ احمد صاحب۔ آپ کا فون نمبر کیا ہے؟','ur'],
+['c','0300 1234567','en',{phone:'0300 1234567 (demo)'}],
+['a','شکریہ۔ میں نے وزٹ نوٹ کر لیا ہے، ہمارا نمائندہ آپ کو تصدیق کے لیے کال کرے گا۔ اللہ حافظ!','ur']];
+
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AR=/[\u0600-\u06FF]/,RU=/\b(mujhe|mujhay|mein|hai|hain|chahiye|kya|aap|nahi|nahin|kitna|kitni|haan|theek|acha|achha|bhai|lakh|crore|marla|kanal|batao|karna|kal|aaj)\b/i;
+const LN={en:'English',ur:'اردو (Urdu)',roman:'Roman Urdu',mixed:'Urdu + English'},LF={name:'Name',phone:'Phone',budget:'Budget',area:'Area',intent:'Intent',visit:'Visit time'};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let lead={},hist=[],active=false,thinking=false,ctl=null,rec=null,lang='ur',mic=0,fixEn=false,voices=[],demoRun=false,prev=Promise.resolve();
+const note=t=>$('note').textContent=t;
+// ---- voices ----
+const forced={};
+const loadV=()=>{voices=speechSynthesis.getVoices();fillSel();$('vc').textContent=urV()?'':'No Urdu voice found on this device: replies will use Roman Urdu. For the pitch use Edge on Windows or Chrome on Android.'};
+speechSynthesis.onvoiceschanged=loadV;loadV();
+function sc(v){return (/natural|online/i.test(v.name)?2:0)+(/uzma|neerja|aria|jenny|ava|sonia|libby|zira|female/i.test(v.name)?1:0)}
+function pick(f){return voices.filter(f).sort((a,b)=>sc(b)-sc(a))[0]}
+function urV(){return forced.ur||pick(v=>/^ur/i.test(v.lang))}
+function enV(){return forced.en||pick(v=>/^en[-_](PK|IN)/i.test(v.lang))||pick(v=>/^en/i.test(v.lang))}
+function fillSel(){$('vsel').innerHTML='<option value="">Voice: Auto (best)</option>'+voices.filter(v=>/^(ur|en)/i.test(v.lang)).map(v=>`<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('')}
+$('vsel').onchange=e=>{delete forced.ur;delete forced.en;const v=voices.find(x=>x.name===e.target.value);if(v){forced[/^ur/i.test(v.lang)?'ur':'en']=v;say(/^ur/i.test(v.lang)?'السلام علیکم، میں انزو مارکیٹنگ کی اسسٹنٹ ہوں۔':'Hello, this is Anzo Marketing.')}};
+function say(t,cb){t=t.replace(/[*#_`]/g,'').trim();if(!t){cb&&cb();return}
+ const u=new SpeechSynthesisUtterance(t),ur=AR.test(t),v=ur?urV():enV();
+ if(v){u.voice=v;u.lang=v.lang}else u.lang=ur?'ur-PK':'en-IN';
+ u.rate=ur?.95:1;u.onend=u.onerror=()=>cb&&cb();speechSynthesis.speak(u)}
+const busy=()=>thinking||speechSynthesis.speaking||speechSynthesis.pending;
+function interrupt(){speechSynthesis.cancel();ctl&&ctl.abort()}
+// ---- UI ----
+function bub(w,t){const d=document.createElement('div');d.className='b '+w;d.dir='auto';d.textContent=t;AR.test(t)&&d.classList.add('ur');$('tr').append(d);$('tr').scrollTop=1e9;return d}
+function setLang(l){if(!LN[l])return;lang=l;$('chip').textContent='Language: '+LN[l];rec&&rec.lang!==recLang()&&rec.stop()}
+const det=t=>AR.test(t)?(/[a-z]{3}/i.test(t)?'mixed':'ur'):RU.test(t)?'roman':'en';
+function renderLead(){$('lead').innerHTML=Object.keys(LF).map(k=>`<div class="f"><span>${LF[k]}</span><b dir="auto">${esc(lead[k])||'—'}</b></div>`).join('')}
+function patch(p){if(p)for(const k in LF)if(p[k])lead[k]=String(p[k]);renderLead()}
+function reset(){lead={};hist=[];$('tr').innerHTML='';renderLead()}
+const leadText=()=>'Anzo AI lead (DEMO)\n'+Object.keys(LF).map(k=>LF[k]+': '+(lead[k]||'-')).join('\n');
+function upd(){const b=$('talk');b.className=active?'on':'';b.textContent=!active?'🎙 Talk':busy()?'✋ Interrupt':'End call';
+ $('st').textContent=!active?'Press Talk to start a call':thinking?'Thinking…':speechSynthesis.speaking?'Speaking…':'Listening…'}
+setInterval(upd,400);
+// ---- speech recognition (one language at a time; switches automatically or via Mic button) ----
+const recLang=()=>{const en=fixEn?'en-US':'en-PK';return mic==1?'ur-PK':mic==2?en:(lang==='en'?en:'ur-PK')};
+function startRec(){if(!SR){note('Voice input not supported in this browser: use Chrome/Edge or the typing box.');return}
+ rec=new SR();rec.lang=recLang();rec.interimResults=true;rec.continuous=true;
+ rec.onresult=e=>{let i='',f='',c=1;for(let n=e.resultIndex;n<e.results.length;n++){const r=e.results[n];if(r.isFinal){f+=r[0].transcript;c=r[0].confidence||1}else i+=r[0].transcript}
+  if((i+f).trim().length>2&&busy())interrupt();          // barge-in: caller starts talking
+  $('live').textContent=i;
+  if(f.trim()){$('live').textContent='';if(c<.3){bub('a','معذرت، آواز واضح نہیں آ رہی۔ کیا آپ دوبارہ بتا سکتے ہیں؟');say('معذرت، آواز واضح نہیں آ رہی۔ کیا آپ دوبارہ بتا سکتے ہیں؟')}else turn(f.trim())}};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){active=false;note('Mic blocked. Allow the microphone, or use the typing box.')}if(e.error==='language-not-supported')fixEn=true};
+ rec.onend=()=>{if(active)setTimeout(startRec,150)};
+ try{rec.start()}catch(e){}}
+// ---- call control ----
+const greet=()=>urV()?`السلام علیکم! میں انزو مارکیٹنگ کی اے آئی اسسٹنٹ ${AGENT_UR} ہوں۔ یہ کال معیار کے لیے ریکارڈ ہو سکتی ہے، کیا آپ کو منظور ہے؟`:`Assalam o alaikum! Main Anzo Marketing ki AI assistant ${AGENT} hoon. Yeh call quality ke liye record ho sakti hai, kya aap ko manzoor hai?`;
+function begin(speak){const g=greet();hist=[{role:'user',parts:[{text:'[call connected]'}]},{role:'model',parts:[{text:g}]}];bub('a',g);speak&&say(g)}
+function startCall(){demoRun=false;reset();active=true;begin(true);startRec();note('')}
+function stopCall(){active=false;interrupt();rec&&rec.stop()}
+$('talk').onclick=()=>{if(!active)startCall();else if(busy())interrupt();else stopCall()};
+$('mic').onclick=()=>{mic=(mic+1)%3;$('mic').textContent='Mic: '+['Auto','اردو','English'][mic];rec&&rec.stop()};
+// ---- brain (Gemini free tier, streamed, spoken sentence by sentence) ----
+function turn(t){bub('u',t);setLang(det(t));interrupt();prev=prev.then(()=>ask(t))}
+async function ask(t){
+ const key=localStorage.getItem('anzo_key');
+ if(!key){note('Add your free Gemini key (top right) or press Demo Mode.');return}
+ if(!hist.length)begin(false);
+ hist.push({role:'user',parts:[{text:t}]});thinking=true;ctl=new AbortController();
+ let buf='',ptr=0,meta='',full='',el=null;
+ const flush=end=>{const k=buf.indexOf('###'),s=k>=0?buf.slice(0,k):buf.replace(/#{1,2}$/,'');if(k>=0)meta=buf.slice(k+3);
+  if(s.trim()){if(!el)el=bub('a','');el.textContent=s.trim();AR.test(s)&&el.classList.add('ur')}
+  full=s.trim();const re=/[\s\S]*?(?:[!?۔؟\n]+|\.(?=\s))/g,m=s.slice(ptr);let x,last=0;
+  while((x=re.exec(m))){say(x[0]);last=re.lastIndex}ptr+=last;
+  if((end||k>=0)&&s.slice(ptr).trim()){say(s.slice(ptr));ptr=s.length}};
+ try{
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:streamGenerateContent?alt=sse&key=${key}`,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({systemInstruction:{parts:[{text:SYS()}]},contents:hist.slice(-15),generationConfig:{temperature:.5,maxOutputTokens:400}})});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const rd=r.body.getReader(),dec=new TextDecoder();let q='';
+  for(;;){const {done,value}=await rd.read();if(done)break;q+=dec.decode(value,{stream:true});let n;
+   while((n=q.indexOf('\n'))>=0){const l=q.slice(0,n).trim();q=q.slice(n+1);if(!l.startsWith('data:'))continue;
+    try{buf+=(JSON.parse(l.slice(5)).candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')}catch(e){}flush(false)}}
+  flush(true);
+ }catch(e){if(e.name!=='AbortError')note('Connection problem ('+e.message+'). Use Demo Mode or the typing box.')}
+ finally{thinking=false;hist.push({role:'model',parts:[{text:full||'…'}]});
+  try{const j=JSON.parse(meta.match(/\{[\s\S]*\}/)[0]);setLang(j.lang);patch(j.lead)}catch(e){}}
+}
+// ---- Demo Mode (no internet, no API) ----
+async function runDemo(){
+ if(demoRun){demoRun=false;interrupt();return}
+ stopCall();reset();demoRun=true;$('demo').textContent='■ Stop demo';note('');
+ for(const [w,t,l,p] of DEMO){if(!demoRun)break;setLang(l);bub(w==='a'?'a':'u',t);patch(p);
+  if(w==='a'){await Promise.race([new Promise(r=>say(t,r)),sleep(t.length*90+1500)]);await sleep(300)}else await sleep(900+t.length*35)}
+ demoRun=false;$('demo').textContent='▶ Demo Mode'}
+$('demo').onclick=runDemo;
+// ---- typing box, key, lead buttons ----
+function typed(){const t=$('tx').value.trim();if(!t)return;$('tx').value='';turn(t)}
+$('send').onclick=typed;$('tx').onkeydown=e=>{if(e.key==='Enter')typed()};
+$('save').onclick=()=>{const v=$('key').value.trim();if(v){localStorage.setItem('anzo_key',v);$('key').value='';$('key').placeholder='Key saved ✓';note('Key saved in this browser only.')}};
+if(localStorage.getItem('anzo_key'))$('key').placeholder='Key saved ✓';
+$('wa').onclick=()=>window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(leadText()),'_blank');
+$('cp').onclick=()=>navigator.clipboard.writeText(leadText()).then(()=>note('Lead copied.'));
+renderLead();upd();
+</script></body></html>
